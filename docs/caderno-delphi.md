@@ -18,8 +18,9 @@ Caderno vivo de anotações do aprendizado de Delphi (Object Pascal), construíd
 3. [Imprimir na tela e esperar o usuário](#3-imprimir-na-tela-e-esperar-o-usuário)
 4. [Tratamento de erros com try/except](#4-tratamento-de-erros-com-tryexcept)
 5. [Comandos e atalhos de produtividade](#5-comandos-e-atalhos-de-produtividade)
-6. [Glossário rápido](#6-glossário-rápido)
-7. [Registro das sessões](#7-registro-das-sessões)
+6. [Variáveis, parâmetros e leitura de arquivo](#6-variáveis-parâmetros-e-leitura-de-arquivo)
+7. [Glossário rápido](#7-glossário-rápido)
+8. [Registro das sessões](#8-registro-das-sessões)
 
 ---
 
@@ -259,7 +260,97 @@ Rodar sempre dentro da pasta do repositório: `C:\Pessoal\validador-efd\validado
 
 ---
 
-## 6. Glossário rápido
+## 6. Variáveis, parâmetros e leitura de arquivo
+
+*Visto na sessão de 22/12/2026 (Semana 1, Bloco 2): o ValidadorEFD passou a receber o caminho do TXT por parâmetro, ler o arquivo e imprimir as linhas.*
+
+### Variáveis: declarar antes de usar
+
+Em Object Pascal, toda variável é declarada na seção `var`, antes do `begin`, sempre com tipo:
+
+```pascal
+var
+  Caminho: string;          // texto
+  Linhas: TArray<string>;   // lista de textos
+  Linha: string;
+```
+
+A atribuição usa `:=` ("recebe"):
+
+```pascal
+Caminho := ParamStr(1);
+```
+
+### Parâmetros da linha de comando
+
+- `ParamCount` — quantos parâmetros foram passados ao programa.
+- `ParamStr(1)` — o primeiro parâmetro (o `ParamStr(0)` é o caminho do próprio `.exe`).
+
+Na IDE, os parâmetros de teste ficam em **Run > Parameters**: o campo *Parameters* recebe o argumento (ex.: `exemplos\exemplo_efd.txt`) e o *Working directory* define a pasta de partida (a raiz do repositório), o que permite usar caminho relativo. No terminal, o equivalente é:
+
+```
+src\Win32\Debug\ValidadorEFD.exe exemplos\exemplo_efd.txt
+```
+
+### Condição com `if` e saída antecipada com `Exit`
+
+```pascal
+if ParamCount < 1 then
+begin
+  Writeln('Uso: ValidadorEFD <caminho do arquivo>');
+  Readln;
+  Exit;   // encerra o programa aqui
+end;
+
+if not FileExists(Caminho) then
+begin
+  Writeln('Arquivo nao encontrado: ', Caminho);
+  Readln;
+  Exit;
+end;
+```
+
+- `FileExists` confere se o arquivo existe antes de tentar ler — mensagem amigável em vez de exceção (prepara o CT-06).
+- `not` nega a condição: "se **não** existe".
+- Quando o `then` tem mais de um comando, eles vão dentro de `begin...end`.
+
+### Ler o arquivo inteiro de uma vez
+
+```pascal
+uses
+  System.SysUtils,
+  System.IOUtils;   // onde mora a classe TFile
+
+Linhas := TFile.ReadAllLines(Caminho);
+```
+
+`TFile.ReadAllLines` lê o arquivo todo e devolve um `TArray<string>`, uma posição por linha. Sem o `System.IOUtils` no `uses`, o compilador não conhece `TFile`.
+
+### Percorrer a lista com `for...in`
+
+```pascal
+for Linha in Linhas do
+  Writeln(Linha);
+```
+
+Lê-se: "para cada `Linha` dentro de `Linhas`, imprima". Se a lista estiver vazia, o laço simplesmente não executa — foi o que aconteceu quando o `exemplo_efd.txt` estava com 0 bytes: o programa rodou, não imprimiu nada e esperou o ENTER (CT-02 executado sem querer, sem quebrar).
+
+### Erros vistos na prática
+
+- **E2029 — Expression expected but ';' found**: comentário `{ ... }` não é código. `Linhas := { comentário };` deixa o `:=` sem valor, e o compilador reclama do `;`. O número da linha na mensagem aponta onde ele desistiu.
+- **Arquivo vazio não é erro de caminho**: antes de culpar o parâmetro, confira o tamanho do arquivo com `dir` — 0 bytes significa que não há o que imprimir.
+- **Saída do terminal não é comando**: colar de volta linhas como `R`, `??` ou `Cloning into...` gera "'R' não é reconhecido". Só cole o que estiver dentro dos blocos de comando.
+
+### Para revisar
+
+- Qual a diferença entre `ParamCount`, `ParamStr(0)` e `ParamStr(1)`?
+- Por que o `System.IOUtils` precisa estar no `uses` para usar `TFile`?
+- O que acontece se o arquivo passado por parâmetro estiver vazio? E se não existir?
+- Para que serve o *Working directory* em Run > Parameters?
+
+---
+
+## 7. Glossário rápido
 
 | Termo | Significado |
 |---|---|
@@ -270,20 +361,22 @@ Rodar sempre dentro da pasta do repositório: `C:\Pessoal\validador-efd\validado
 | **Exceção** | Erro em tempo de execução que interrompe o fluxo normal e pode ser tratado com `try/except`. |
 | **Diretiva** | Ordem para o compilador, escrita como `{$...}`. |
 | **String** | Texto, escrito entre aspas simples em Object Pascal. |
+| **Variável** | Espaço nomeado e tipado para guardar um valor; declarada na seção `var`. |
+| **Parâmetro** | Argumento passado ao programa na linha de comando; lido com `ParamStr`. |
+| **Array** | Lista de valores do mesmo tipo; `TArray<string>` é uma lista de textos. |
 
 ---
 
-## 7. Registro das sessões
+## 8. Registro das sessões
 
 | Data | Semana/Bloco | O que foi visto | Entrega |
 |---|---|---|---|
 | 20–21/12/2026 | Semana 1 · Blocos 1–2 (início) | Instalação da IDE, Git/GitHub, anatomia do programa de console, `Writeln`, `Readln`, `try/except` | Repositório `validador-efd` publicado; console `ValidadorEFD` compilando e rodando |
+| 22/12/2026 | Semana 1 · Bloco 2 | Reorganização do repo (`git mv`, `.gitignore`), variáveis e tipos, `ParamStr`/`ParamCount`, `if`/`Exit`, `FileExists`, `TFile.ReadAllLines`, `for...in`, Run > Parameters | Commit `d0c8e66` com estrutura arrumada; programa lê `exemplo_efd.txt` e imprime as 7 linhas; CT-02 (arquivo vazio) executado sem quebrar |
 
 ### Próximos tópicos (ainda não vistos)
 
-- Variáveis e tipos básicos (`string`, `Integer`)
-- Ler o caminho do arquivo e abrir o TXT (`TFile.ReadAllLines`, `TStringList`)
-- Laço `for` para percorrer as linhas
-- Quebrar a linha pelo delimitador `|` (`Split`)
+- Quebrar a linha pelo delimitador `|` (`Split`) e extrair o código do registro
 - Contar registros por tipo (`TDictionary`)
-- Condições com `if` para linha vazia/inválida
+- Tratar linha vazia e linha sem delimitador (CT-03 e CT-04)
+- Tipos numéricos (`Integer`) e contadores

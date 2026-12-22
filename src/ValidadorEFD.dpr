@@ -1,16 +1,34 @@
-program ValidadorEFD;
-
-{$APPTYPE CONSOLE}
-
-{$R *.res}
-
 uses
-  System.SysUtils;
+  System.SysUtils,
+  System.IOUtils;
+
+var
+  Caminho: string;
+  Linhas: TArray<string>;
+  Linha: string;
 
 begin
   try
-    Writeln('Validador de EFD - Semana 1');
-    Writeln('Pressione ENTER para sair.');
+    if ParamCount < 1 then
+    begin
+      Writeln('Uso: ValidadorEFD <caminho do arquivo>');
+      Readln;
+      Exit;
+    end;
+
+    Caminho := ParamStr(1);
+
+    if not FileExists(Caminho) then
+    begin
+      Writeln('Arquivo nao encontrado: ', Caminho);
+      Readln;
+      Exit;
+    end;
+
+    Linhas := TFile.ReadAllLines(Caminho);
+    for Linha in Linhas do
+      Writeln(Linha);
+
     Readln;
   except
     on E: Exception do
