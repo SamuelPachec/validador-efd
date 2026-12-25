@@ -4,6 +4,11 @@ uses
   System.IOUtils,
   System.Generics.Collections;
 
+  function CodigoValido(const Codigo: string): Boolean;
+  begin
+  Result := (Codigo <> '') and (Trim(Codigo) = Codigo);
+  end;
+
 var
   Caminho: string;
   Linhas: TArray<string>;
@@ -58,7 +63,7 @@ try
 
     Partes := Linha.Split(['|']);
 
-    if (Length(Partes) < 3) or (Partes[1] = '') or (Trim(Partes[1]) <> Partes[1]) then
+    if (Length(Partes) < 3) or not CodigoValido(Partes[1]) then
     begin
       Writeln('Linha invalida: ', Linha);
       Continue;
