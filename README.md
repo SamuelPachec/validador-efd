@@ -6,7 +6,7 @@ Desenvolvido como portfólio de transição de carreira: suporte técnico fiscal
 
 ## Status
 
-Semana 1 em andamento: programa de console que lê um arquivo TXT delimitado por `|` e conta os registros por tipo (ex.: `0000`, `0150`, `C100`, `C170`), sem quebrar com arquivo vazio, linha em branco ou linha sem delimitador.
+Semana 1 concluída: programa de console que lê um arquivo TXT delimitado por `|` e conta os registros por tipo (ex.: `0000`, `0150`, `C100`, `C170`), na ordem da primeira aparição, sem quebrar com arquivo vazio, linha em branco, linha sem delimitador ou código com espaços extras (sinalizada como inválida). Casos CT-01 a CT-07 executados e aprovados — registro em `testes/semana-1.md`.
 
 ## Estrutura
 
@@ -14,7 +14,7 @@ Semana 1 em andamento: programa de console que lê um arquivo TXT delimitado por
 exemplos/   arquivos fictícios de exemplo
 testes/     casos de teste e resultados por semana
 docs/       roteiros de estudo
-src/        código-fonte Delphi (a partir da Semana 1, Bloco 2)
+src/        código-fonte Delphi
 ```
 
 ## Exemplo
@@ -30,4 +30,12 @@ C100: 1
 C170: 2
 9999: 1
 Total de linhas lidas: 7
+```
+
+## Como rodar
+
+Compilar no Delphi (Shift+F9) e executar passando o arquivo como parâmetro:
+
+```powershell
+src\Win32\Debug\ValidadorEFD.exe exemplos\exemplo_efd.txt
 ```

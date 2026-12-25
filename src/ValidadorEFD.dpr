@@ -48,8 +48,8 @@ begin
     end;
 
     Linhas := TFile.ReadAllLines(Caminho);
-Contagem := TDictionary<string, Integer>.Create;
-Chaves := TList<string>.Create;
+    Contagem := TDictionary<string, Integer>.Create;
+    Chaves := TList<string>.Create;
 try
   for Linha in Linhas do
   begin
@@ -58,7 +58,7 @@ try
 
     Partes := Linha.Split(['|']);
 
-    if (Length(Partes) < 3) or (Partes[1] = '') then
+    if (Length(Partes) < 3) or (Partes[1] = '') or (Trim(Partes[1]) <> Partes[1]) then
     begin
       Writeln('Linha invalida: ', Linha);
       Continue;

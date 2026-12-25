@@ -19,8 +19,9 @@ Caderno vivo de anotações do aprendizado de Delphi (Object Pascal), construíd
 4. [Tratamento de erros com try/except](#4-tratamento-de-erros-com-tryexcept)
 5. [Comandos e atalhos de produtividade](#5-comandos-e-atalhos-de-produtividade)
 6. [Variáveis, parâmetros e leitura de arquivo](#6-variáveis-parâmetros-e-leitura-de-arquivo)
-7. [Glossário rápido](#7-glossário-rápido)
-8. [Registro das sessões](#8-registro-das-sessões)
+7. [Quebrar a linha e contar por tipo](#7-quebrar-a-linha-e-contar-por-tipo)
+8. [Glossário rápido](#8-glossário-rápido)
+9. [Registro das sessões](#9-registro-das-sões)
 
 ---
 
@@ -350,7 +351,273 @@ Lê-se: "para cada `Linha` dentro de `Linhas`, imprima". Se a lista estiver vazi
 
 ---
 
-## 7. Glossário rápido
+## 7. Quebrar a linha e contar por tipo
+
+*Visto na sessão de 23/12/2026 (Semana 1, Bloco 3): o ValidadorEFD passou a extrair o código de cada registro e contar quantos há de cada tipo, com CT-01 a CT-06 executados.*
+
+### Quebrar texto pelo delimitador: `Split`
+
+Uma `string` sabe se dividir:
+
+```pascal
+Partes := Linha.Split(['|']);
+```
+
+Para `|C100|NF001|FORN001|1500,00|`, o resultado é um `TArray<string>` com `Partes[0]` vazio (antes do primeiro `|`), `Partes[1] = 'C100'`, `Partes[2] = 'NF001'` etc. Como a linha EFD começa com `|`, **o código do registro é sempre `Partes[1]`**. Arrays começam no índice **0**.
+
+### Dicionário: a folha de contagem
+
+`TDictionary<string, Integer>` guarda pares *chave → valor*: código do registro → quantas vezes apareceu. Mora na unit `System.Generics.Collections`.
+
+```pascal
+if Contagem.TryGetValue(Codigo, Quantidade) then
+  Contagem[Codigo] := Quantidade + 1
+else
+begin
+  Contagem.Add(Codigo, 1);
+  Chaves.Add(Codigo);
+end;
+```
+
+- `TryGetValue` pergunta "já tem esse código?": se sim, devolve `True` e preenche `Quantidade`; se não, `False` e criamos a linha com `Add`.
+- `Chaves` (um `TList<string>`) anota cada código novo na **ordem da primeira aparição**, e é ela que define a ordem de impressão.
+
+### Objetos: `Create`, `Free` e `try...finally`
+
+Dicionário e lista são objetos: nascem com `Create`, morrem com `Free`. O `try...finally` garante o `Free` mesmo se der erro no meio — diferente do `except`, que trata o erro; o `finally` só limpa e deixa o erro seguir.
+
+### Linha em branco e linha inválida
+
+```pascal
+if Trim(Linha) = '' then
+  Continue;
+
+Partes := Linha.Split(['|']);
+
+if (Length(Partes) < 3) or (Partes[1] = '') then
+begin
+  Writeln('Linha invalida: ', Linha);
+  Continue;
+end;
+```
+
+- `Trim` remove espaços das pontas; `Trim(Linha) = ''` detecta linha vazia (CT-03).
+- `Continue` pula para a próxima volta do `for`.
+- Sem a checagem de `Length`, acessar `Partes[1]` numa linha sem `|` daria erro de índice (CT-04).
+
+### Defeitos vistos na prática (lições de QA)
+
+- **Ordenação de texto não é ordem de arquivo**: a primeira versão ordenava as chaves com `Sort` e o `9999` saiu antes do `C100`, porque dígito vem antes de letra. O CT-01 pegou. Correção: imprimir na ordem da primeira aparição, que respeita a estrutura do EFD.
+- **Editar o código não atualiza o `.exe`**: rodar pelo terminal executa o executável que já existe. Depois de editar, compilar na IDE (**Shift+F9** ou Project > Build) e conferir o horário com `dir src\Win32\Debug\ValidadorEFD.exe` antes de retestar. Teste rodado contra binário velho gera falso defeito.
+
+### Para revisar
+
+- Por que o código do registro fica em `Partes[1]` e não em `Partes[0]`?
+- O que `TryGetValue` devolve quando a chave não existe? E o que fazemos nesse caso?
+- Qual a diferença entre `try...except` e `try...finally`?
+- Antes de retestar uma correção pelo terminal, o que conferir?
+
+---
+
+## 8. O ValidadorEFD comentado, linha por linha
+
+*Registrado em 23/12/2026, a pedido de Samuel, sobre o código do commit `f449496` (fim do Bloco 3). É o retrato do programa neste ponto do ciclo: confere o caminho, lê o arquivo, valida cada linha, extrai o código, conta por tipo e imprime na ordem da primeira aparição.*
+
+### As bibliotecas — `uses`
+
+```pascal
+uses
+  System.SysUtils,
+  System.IOUtils,
+  System.Generics.Collections;
+```
+
+- `uses` diz ao compilador quais bibliotecas o programa usa. Sem declarar a unit, o compilador não conhece o nome e dá erro.
+- `System.SysUtils` — funções básicas: `ParamCount`, `ParamStr`, `FileExists`, `Trim`, `Exception`.
+- `System.IOUtils` — onde mora a classe `TFile`, que lê o arquivo.
+- `System.Generics.Collections` — onde moram `TDictionary` e `TList`.
+
+### As variáveis — `var`
+
+```pascal
+var
+  Caminho: string;
+  Linhas: TArray<string>;
+  Linha: string;
+  Partes: TArray<string>;
+  Codigo: string;
+  Contagem: TDictionary<string, Integer>;
+  Chaves: TList<string>;
+  Quantidade: Integer;
+```
+
+- Toda variável é declarada antes do `begin`, sempre com tipo.
+- `Caminho` — o endereço do arquivo. `Linhas` — todas as linhas lidas. `Linha` — a linha da vez no laço. `Partes` — os pedaços depois de quebrar pelo `|`. `Codigo` — o código do registro, ex.: `C170`.
+- `Contagem` — o dicionário código → quantidade. `Chaves` — os códigos na ordem em que apareceram. `Quantidade` — inteiro temporário para somar.
+
+### O começo e a rede de segurança
+
+```pascal
+begin
+  try
+```
+
+- `begin` abre o bloco principal: o programa começa a executar aqui.
+- `try` abre a rede de segurança: qualquer erro daqui até o `except` desvia para lá em vez de quebrar feio.
+
+### Primeira conferência: veio parâmetro?
+
+```pascal
+    if ParamCount < 1 then
+    begin
+      Writeln('Uso: ValidadorEFD <caminho do arquivo>');
+      Readln;
+      Exit;
+    end;
+```
+
+- `ParamCount` é quantos parâmetros foram passados. Menos que 1 = ninguém informou o arquivo.
+- Nesse caso, imprime como se usa, espera o ENTER (`Readln`) para a janela não fechar, e `Exit` encerra ali.
+- `begin...end` agrupa vários comandos comandados pelo mesmo `then`.
+
+### Pegando o caminho
+
+```pascal
+    Caminho := ParamStr(1);
+```
+
+- `ParamStr(1)` é o primeiro parâmetro. `:=` é atribuição ("recebe"); `=` sozinho é comparação.
+
+### Segunda conferência: o arquivo existe?
+
+```pascal
+    if not FileExists(Caminho) then
+    begin
+      Writeln('Arquivo nao encontrado: ', Caminho);
+      Readln;
+      Exit;
+    end;
+```
+
+- `FileExists` pergunta ao Windows se o arquivo existe; `not` inverte ("se **não** existe").
+- Mostrar o caminho procurado ajuda a enxergar erro de digitação. É o comportamento do CT-06: mensagem amigável, sem exceção.
+
+### Lendo o arquivo e criando as estruturas
+
+```pascal
+    Linhas := TFile.ReadAllLines(Caminho);
+    Contagem := TDictionary<string, Integer>.Create;
+    Chaves := TList<string>.Create;
+    try
+```
+
+- `TFile.ReadAllLines` lê o arquivo inteiro e devolve a lista de linhas. Arquivo vazio devolve lista vazia — por isso o CT-02 não quebra.
+- `Create` constrói o objeto na memória; dicionário e lista não nascem sozinhos.
+- Este segundo `try` é o do `finally`: garante a limpeza no fim.
+
+### O laço principal e a linha em branco
+
+```pascal
+      for Linha in Linhas do
+      begin
+        if Trim(Linha) = '' then
+          Continue;
+```
+
+- `for...in`: uma volta para cada linha do arquivo.
+- `Trim` corta espaços das pontas; sobrou vazio = linha em branco. `Continue` pula para a próxima volta (CT-03).
+- Um comando só depois do `then` dispensa `begin...end`.
+
+### Quebrando a linha e conferindo se ela presta
+
+```pascal
+        Partes := Linha.Split(['|']);
+
+        if (Length(Partes) < 3) or (Partes[1] = '') then
+        begin
+          Writeln('Linha invalida: ', Linha);
+          Continue;
+        end;
+```
+
+- `Split(['|'])` corta a linha em cada `|`: `|C170|NF001|...|` vira vazio, `C170`, `NF001`, ... Os colchetes indicam o conjunto de delimitadores.
+- `Length(Partes) < 3`: linha EFD de verdade gera pelo menos 3 pedaços. Menos que isso não tem estrutura (CT-04). `Partes[1] = ''` pega código vazio, ex.: `||NF001|`.
+- A checagem vem **antes** de usar `Partes[1]`: sem ela, linha sem pipe teria 1 pedaço só e o índice 1 daria erro.
+- Linha inválida é avisada e pulada; o programa não para por causa dela.
+
+### Extraindo o código e contando
+
+```pascal
+        Codigo := Partes[1];
+
+        if Contagem.TryGetValue(Codigo, Quantidade) then
+          Contagem[Codigo] := Quantidade + 1
+        else
+        begin
+          Contagem.Add(Codigo, 1);
+          Chaves.Add(Codigo);
+        end;
+```
+
+- Como a linha começa com `|`, o pedaço 0 é o vazio inicial e o código cai no índice 1. Arrays começam no zero.
+- `TryGetValue` pergunta "já existe esse código?": se sim, devolve verdadeiro e entrega a contagem atual em `Quantidade`; somamos 1 e gravamos de volta.
+- Se não, o `else` cria a entrada com `Add(Codigo, 1)` e anota o código em `Chaves` — só na primeira aparição, porque nas próximas ele já existe.
+- **Sem ponto e vírgula antes do `else`**: ele faz parte do mesmo comando `if`.
+
+### Imprimindo o resultado
+
+```pascal
+      end;
+
+      for Codigo in Chaves do
+        Writeln(Codigo, ': ', Contagem[Codigo]);
+
+      Writeln('Total de linhas lidas: ', Length(Linhas));
+```
+
+- O primeiro `end` fecha o laço das linhas; a contagem terminou.
+- O segundo `for` percorre `Chaves` (ordem da primeira aparição) e busca cada quantidade no dicionário. O `Writeln` junta os pedaços separados por vírgula: `C170: 2`.
+- `Length(Linhas)` conta todas as linhas, incluindo brancas e inválidas — por isso o CT-03 mostra total 8 contando 7 registros.
+
+### Limpando a casa
+
+```pascal
+    finally
+      Chaves.Free;
+      Contagem.Free;
+    end;
+```
+
+- `Free` devolve a memória dos objetos criados com `Create`. Quem cria, libera.
+- No `finally`, a liberação acontece mesmo se um erro interromper o meio do caminho.
+
+### Esperando o usuário e tratando o inesperado
+
+```pascal
+    Readln;
+  except
+    on E: Exception do
+      Writeln(E.ClassName, ': ', E.Message);
+  end;
+end.
+```
+
+- `Readln` segura a janela até o ENTER, para dar tempo de ler a saída.
+- `except` recebe qualquer erro que escapar das conferências e imprime tipo (`E.ClassName`) e mensagem (`E.Message`) em vez de travar.
+- O `end` fecha o `try` principal e o `end.` com ponto final encerra o programa — o ponto marca o fim do arquivo-fonte e é obrigatório.
+
+**Resumo do fluxo:** confere se recebeu um caminho válido, lê o arquivo, para cada linha confere se ela presta, extrai o código, anota na folha de contagem e imprime a folha na ordem do arquivo.
+
+### Para revisar
+
+- Por que não há ponto e vírgula antes do `else`?
+- O que aconteceria se a checagem de `Length(Partes)` viesse depois de `Codigo := Partes[1]`?
+- Por que o total de linhas do CT-03 é 8, se só 7 registros foram contados?
+- Qual a diferença entre o `try` de fora (`except`) e o de dentro (`finally`)?
+
+---
+
+## 9. Glossário rápido
 
 | Termo | Significado |
 |---|---|
@@ -364,19 +631,21 @@ Lê-se: "para cada `Linha` dentro de `Linhas`, imprima". Se a lista estiver vazi
 | **Variável** | Espaço nomeado e tipado para guardar um valor; declarada na seção `var`. |
 | **Parâmetro** | Argumento passado ao programa na linha de comando; lido com `ParamStr`. |
 | **Array** | Lista de valores do mesmo tipo; `TArray<string>` é uma lista de textos. |
+| **Dicionário** | Coleção de pares chave → valor; `TDictionary<string, Integer>` mapeia código para contagem. |
+| **Objeto** | Instância de uma classe; nasce com `Create` e é liberado com `Free`. |
 
 ---
 
-## 8. Registro das sessões
+## 10. Registro das sessões
 
 | Data | Semana/Bloco | O que foi visto | Entrega |
 |---|---|---|---|
 | 20–21/12/2026 | Semana 1 · Blocos 1–2 (início) | Instalação da IDE, Git/GitHub, anatomia do programa de console, `Writeln`, `Readln`, `try/except` | Repositório `validador-efd` publicado; console `ValidadorEFD` compilando e rodando |
 | 22/12/2026 | Semana 1 · Bloco 2 | Reorganização do repo (`git mv`, `.gitignore`), variáveis e tipos, `ParamStr`/`ParamCount`, `if`/`Exit`, `FileExists`, `TFile.ReadAllLines`, `for...in`, Run > Parameters | Commit `d0c8e66` com estrutura arrumada; programa lê `exemplo_efd.txt` e imprime as 7 linhas; CT-02 (arquivo vazio) executado sem quebrar |
+| 23/12/2026 | Semana 1 · Bloco 3 | `Split` e código em `Partes[1]`, `TDictionary`/`TList`, `TryGetValue`, `Trim`/`Continue`, `try...finally`, defeito de ordenação e binário velho | Contagem por tipo na ordem da primeira aparição; CT-01 a CT-06 verdes |
+| 25/12/2026 | Nova didática · sessões curtas hands-on | Consolidação de `Split`/`Partes[1]` (previsões: linha normal, sem pipe inicial, pipe duplicado) e `Length(Partes)` com exercício prático (linha temporária `Writeln('Pecas: ', Length(Partes))`, saída 6,6,6,6,7,7,4, depois removida) | Samuel explicou os dois conceitos com as próprias palavras; formato de um conceito por vez com prática confirmado |
 
 ### Próximos tópicos (ainda não vistos)
 
-- Quebrar a linha pelo delimitador `|` (`Split`) e extrair o código do registro
-- Contar registros por tipo (`TDictionary`)
-- Tratar linha vazia e linha sem delimitador (CT-03 e CT-04)
-- Tipos numéricos (`Integer`) e contadores
+- CT-07: decidir e documentar o tratamento de espaços extras no código (`| C100 |...`)
+- Fechar a Semana 1: README com uso e saída, registro dos testes, anotação do que foi mais difícil
