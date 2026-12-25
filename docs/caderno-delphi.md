@@ -617,7 +617,38 @@ end.
 
 ---
 
-## 9. Glossário rápido
+## 9. Funções próprias: `CodigoValido`
+
+Uma `function` é uma pergunta reutilizável: recebe um valor, faz uma checagem e devolve uma resposta.
+
+```pascal
+function CodigoValido(const Codigo: string): Boolean;
+begin
+  Result := (Codigo <> '') and (Trim(Codigo) = Codigo);
+end;
+```
+
+- Recebe `Codigo`, um texto. No programa, quem chama entrega `Partes[1]`.
+- Devolve um `Boolean`: apenas `True` ou `False`.
+- `Result` guarda a resposta que a função devolve.
+- Só devolve `True` se o código não estiver vazio e se `Trim(Codigo)` for igual ao código original, ou seja, se não houver espaços nas extremidades.
+- No laço, `not CodigoValido(Partes[1])` significa: se o código não for válido, sinalizar a linha.
+
+Previsões conferidas em 25/12/2026:
+
+- `CodigoValido('C100')` → `True`
+- `CodigoValido(' C100 ')` → `False`
+- `CodigoValido('')` → `False`
+
+### Para revisar
+
+- O que a função recebe e o que ela devolve?
+- Por que `CodigoValido(' C100 ')` devolve `False`?
+- O que significa o `not` em `not CodigoValido(Partes[1])`?
+
+---
+
+## 10. Glossário rápido
 
 | Termo | Significado |
 |---|---|
@@ -633,10 +664,12 @@ end.
 | **Array** | Lista de valores do mesmo tipo; `TArray<string>` é uma lista de textos. |
 | **Dicionário** | Coleção de pares chave → valor; `TDictionary<string, Integer>` mapeia código para contagem. |
 | **Objeto** | Instância de uma classe; nasce com `Create` e é liberado com `Free`. |
+| **Função** | Bloco reutilizável que recebe valores e devolve um resultado com `Result`. |
+| **Boolean** | Tipo lógico que só guarda `True` ou `False`. |
 
 ---
 
-## 10. Registro das sessões
+## 11. Registro das sessões
 
 | Data | Semana/Bloco | O que foi visto | Entrega |
 |---|---|---|---|
@@ -644,8 +677,10 @@ end.
 | 22/12/2026 | Semana 1 · Bloco 2 | Reorganização do repo (`git mv`, `.gitignore`), variáveis e tipos, `ParamStr`/`ParamCount`, `if`/`Exit`, `FileExists`, `TFile.ReadAllLines`, `for...in`, Run > Parameters | Commit `d0c8e66` com estrutura arrumada; programa lê `exemplo_efd.txt` e imprime as 7 linhas; CT-02 (arquivo vazio) executado sem quebrar |
 | 23/12/2026 | Semana 1 · Bloco 3 | `Split` e código em `Partes[1]`, `TDictionary`/`TList`, `TryGetValue`, `Trim`/`Continue`, `try...finally`, defeito de ordenação e binário velho | Contagem por tipo na ordem da primeira aparição; CT-01 a CT-06 verdes |
 | 25/12/2026 | Nova didática · sessões curtas hands-on | Consolidação de `Split`/`Partes[1]` (previsões: linha normal, sem pipe inicial, pipe duplicado) e `Length(Partes)` com exercício prático (linha temporária `Writeln('Pecas: ', Length(Partes))`, saída 6,6,6,6,7,7,4, depois removida) | Samuel explicou os dois conceitos com as próprias palavras; formato de um conceito por vez com prática confirmado |
+| 25/12/2026 | Semana 1 · Bloco 4 | CT-07: espaços extras no código sinalizados como linha inválida; README e retrospectiva | Semana 1 fechada no commit `f531592`, CT-01 a CT-07 aprovados |
+| 25/12/2026 | Semana 2 · Sessão 1 | Primeira função própria, `CodigoValido`: recebe texto, devolve `Boolean` em `Result`; refatoração sem mudar comportamento | Regressão do exemplo, CT-04 e CT-07 verde; previsões `True`/`False`/`False` corretas |
 
 ### Próximos tópicos (ainda não vistos)
 
-- CT-07: decidir e documentar o tratamento de espaços extras no código (`| C100 |...`)
-- Fechar a Semana 1: README com uso e saída, registro dos testes, anotação do que foi mais difícil
+- Procedimentos (`procedure`): bloco reutilizável que executa uma ação sem devolver valor
+- Extrair outra responsabilidade do programa principal, com regressão
